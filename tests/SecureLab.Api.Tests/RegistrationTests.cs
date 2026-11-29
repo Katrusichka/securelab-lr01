@@ -55,6 +55,32 @@ public sealed class RegistrationTests(SecureLabApiFactory factory) : IClassFixtu
         Assert.False(storedAsPlainText);
     }
 
+    [Fact]
+    public async Task T02_Register_Duplicate_Returns409_WithSameBodyForNameAndEmail()
+    {
+        using var client = factory.CreateHttpsClient();
+        var original = NewRegistration();
+        using var first = await client.PostAsJsonAsync("/api/auth/register", original);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        var sameName = NewRegistration();
+        sameName["userName"] = original["userName"];
+        var sameEmail = NewRegistration();
+        sameEmail["email"] = original["email"];
+
+        var details = new List<string?>();
+        foreach (var body in new[] { original, sameName, sameEmail })
+        {
+            using var response = await client.PostAsJsonAsync("/api/auth/register", body);
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+            var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+            details.Add(problem.GetProperty("detail").GetString());
+        }
+
+        Assert.Single(details.Distinct());
+    }
+
     [Theory]
     [InlineData("userName", "bad name")]
     [InlineData("email", "not-an-email")]
