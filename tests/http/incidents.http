@@ -25,6 +25,6 @@ Accept: application/json
 GET {{host}}/api/incidents?status=Unknown
 Accept: application/json
 
-### Lab 1 extension point: expected 501 before student implementation
+### Severity summary: expected 200; Low, Medium, High, Critical (seed counts: 1, 1, 1, 0)
 GET {{host}}/api/incidents/severity-summary
 Accept: application/json

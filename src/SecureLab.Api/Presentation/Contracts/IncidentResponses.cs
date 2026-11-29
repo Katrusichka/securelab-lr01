@@ -8,6 +8,10 @@ public sealed record IncidentListItemResponse(
     DateTimeOffset OccurredAtUtc,
     DateTimeOffset CreatedAtUtc);
 
+public sealed record IncidentSeveritySummaryResponse(
+    string Severity,
+    int Count);
+
 public sealed record IncidentDetailsResponse(
     Guid Id,
     string Title,
