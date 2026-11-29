@@ -1,0 +1,56 @@
+@baseUrl = http://localhost:5080
+### Звичайний пошук
+GET {{baseUrl}}/api/incidents/search?q=навчальн
+### Легітимний апостроф
+GET {{baseUrl}}/api/incidents/search?q=O%27Brien
+
+### Пошук USB
+GET {{baseUrl}}/api/incidents/search?q=USB
+
+### Апостроф U+0027 із seed (повторити після виправлення)
+GET {{baseUrl}}/api/incidents/search?q=%D0%BA%D0%BE%D0%BC%D0%BF%27%D1%8E%D1%82%D0%B5%D1%80%D0%BD%D0%BE%D0%B3%D0%BE
+
+### Контроль без збігів: очікується порожній список
+GET {{baseUrl}}/api/incidents/search?q=zz-no-match
+
+### Локальний read-only контрольний сценарій SQLi (лише навчальний стенд)
+GET {{baseUrl}}/api/incidents/search?q=zz-no-match%27%20OR%20TRUE%20--%20
+
+### T-01 коректне створення: 201 (повторний запуск дає 409, це T-03)
+POST {{baseUrl}}/api/incidents
+Content-Type: application/json
+
+{"title":"Manual-LR2-001","description":"Навчальний опис","severity":"Low","occurredAtUtc":"2026-08-01T10:00:00Z"}
+
+### T-02 числовий severity "7": 400
+POST {{baseUrl}}/api/incidents
+Content-Type: application/json
+
+{"title":"Manual-LR2-002","description":"Навчальний опис","severity":"7","occurredAtUtc":"2026-08-01T10:00:00Z"}
+
+### T-02 немає occurredAtUtc: 400
+POST {{baseUrl}}/api/incidents
+Content-Type: application/json
+
+{"title":"Manual-LR2-003","description":"Навчальний опис","severity":"Low"}
+
+### T-02 дата в майбутньому: 400
+POST {{baseUrl}}/api/incidents
+Content-Type: application/json
+
+{"title":"Manual-LR2-004","description":"Навчальний опис","severity":"Low","occurredAtUtc":"2099-01-01T00:00:00Z"}
+
+### T-06 відсутній ресурс: 404
+GET {{baseUrl}}/api/incidents/99999999-9999-9999-9999-999999999999
+
+### T-09 High, 39 символів: 400
+POST {{baseUrl}}/api/incidents
+Content-Type: application/json
+
+{"title":"Manual-LR2-005","description":"123456789012345678901234567890123456789","severity":"High","occurredAtUtc":"2026-08-01T10:00:00Z"}
+
+### T-09 High, 40 символів: 201
+POST {{baseUrl}}/api/incidents
+Content-Type: application/json
+
+{"title":"Manual-LR2-006","description":"1234567890123456789012345678901234567890","severity":"High","occurredAtUtc":"2026-08-01T10:00:00Z"}

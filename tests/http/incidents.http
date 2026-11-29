@@ -25,6 +25,6 @@ Accept: application/json
 GET {{host}}/api/incidents?status=Unknown
 Accept: application/json
 
-### Severity summary: expected 200; Low, Medium, High, Critical (seed counts: 1, 1, 1, 0)
+### Severity summary: expected 200; Low, Medium, High, Critical (seed counts after LR2 scaffold: 3, 1, 1, 0)
 GET {{host}}/api/incidents/severity-summary
 Accept: application/json
