@@ -27,15 +27,31 @@ submit/click у Client/app.js
   → textContent/createTextNode у Client/app.js
 ```
 
+## Маршрут підсумку за severity
+
+```text
+кнопка #summary-button у Client/index.html
+  → loadSeveritySummary у Client/app.js
+  → GET /api/incidents/severity-summary
+  → IncidentEndpoints.GetSeveritySummaryAsync
+  → IncidentQueries.GetSeveritySummaryAsync
+  → SecureLabDbContext.Incidents / таблиця incidents
+  → IncidentSeveritySummaryResponse (JSON)
+  → textContent у списку #summary-list
+```
+
+Контракт: повертаються всі рівні severity (відсутній має `count: 0`) у порядку
+критичності Low, Medium, High, Critical. Відповідь містить лише `severity` і `count`.
+
 ## Межі довіри
 
 Доповніть таблицю щонайменше трьома конкретними спостереженнями.
 
 | Межа | Чому даним ще не можна довіряти | Де перевіряємо або обмежуємо |
 |---|---|---|
-| Користувач → Browser client | Користувач контролює введення | TODO |
-| Browser client → API | Клієнт і HTTP-запит можна змінити поза UI | TODO |
-| PostgreSQL → API → DOM | У БД може зберігатися раніше введений недовірений текст | DTO та безпечний DOM sink; доповнити |
+| Користувач → Browser client | Користувач контролює введення | `<select>` обмежує лише UI і не є серверним контролем |
+| Browser client → API | Клієнт і HTTP-запит можна змінити поза UI | Обмеження маршруту `{id:guid}`, 404 для відсутнього ресурсу, `Enum.TryParse` та `Enum.IsDefined` для `status` |
+| PostgreSQL → API → DOM | У БД може зберігатися раніше введений недовірений текст | Response DTO без `OwnerUserId` та email, фільтр внутрішніх коментарів, `textContent` і `createTextNode` |
 
 ## Конфігураційні входи
 
@@ -43,3 +59,9 @@ submit/click у Client/app.js
 - `src/SecureLab.Api/appsettings*.json` — режим міграцій і локальний connection string;
 - `infra/compose.yaml` — версія PostgreSQL, порт і локальні навчальні облікові дані;
 - змінна середовища `ConnectionStrings__SecureLab` — безпечний спосіб перевизначити connection string поза репозиторієм.
+
+## Повернення до відомого seed-стану
+
+Зупинити API та виконати
+`dotnet run --project src/SecureLab.Api -- --reset-database`
+(лише для локальної навчальної БД у Development).
