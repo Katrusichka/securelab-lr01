@@ -54,3 +54,12 @@ POST {{baseUrl}}/api/incidents
 Content-Type: application/json
 
 {"title":"Manual-LR2-006","description":"1234567890123456789012345678901234567890","severity":"High","occurredAtUtc":"2026-08-01T10:00:00Z"}
+
+### Літеральний пошук символу %
+GET {{baseUrl}}/api/incidents/search?q=%25
+
+### Дозволене сортування
+GET {{baseUrl}}/api/incidents/search?sortBy=severity
+
+### T-05 невідоме сортування: 400
+GET {{baseUrl}}/api/incidents/search?q=USB&sortBy=title

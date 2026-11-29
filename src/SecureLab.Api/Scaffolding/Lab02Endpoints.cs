@@ -7,6 +7,8 @@ namespace SecureLab.Api.Scaffolding;
 // Навчальний старт ЛР 02. Запускати лише з локальними штучними даними.
 public static class Lab02Endpoints
 {
+    private const string LikeEscape = "\\";
+    private const int SearchLimit = 50;
     private const int TitleMaxLength = 160;
     private const int DescriptionMaxLength = 4000;
     private const int SevereDescriptionMinLength = 40;
@@ -14,28 +16,64 @@ public static class Lab02Endpoints
 
     public static void MapLab02Endpoints(this WebApplication app)
     {
-        app.MapGet("/api/incidents/search", async (string? q, string? sortBy, SecureLabDbContext db, CancellationToken ct) =>
-        {
-            var order = sortBy switch
-            {
-                null or "" or "createdAtUtc" => "created_at_utc DESC",
-                "severity" => "severity", "status" => "status", _ => sortBy
-            };
-            var sql = "SELECT * FROM incidents WHERE title ILIKE '%" + (q ?? "")
-                + "%' OR description ILIKE '%" + (q ?? "") + "%' ORDER BY " + order + " LIMIT 50";
-            var rows = await db.Incidents.FromSqlRaw(sql).AsNoTracking().ToListAsync(ct);
-            return Results.Ok(rows.Select(row => new
-            {
-                row.Id, row.Title, row.Description,
-                Severity = row.Severity.ToString(), Status = row.Status.ToString(), row.CreatedAtUtc
-            }));
-        });
+        app.MapGet("/api/incidents/search", SearchIncidentsAsync)
+            .WithName("SearchIncidents")
+            .ProducesValidationProblem();
         app.MapPost("/api/incidents", CreateIncidentAsync)
             .WithName("CreateIncident")
             .Produces<CreatedIncidentResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
+
+    private static async Task<IResult> SearchIncidentsAsync(
+        string? q, string? sortBy, SecureLabDbContext db, CancellationToken ct)
+    {
+        // q is only a value: LIKE metacharacters are escaped and EF Core sends the pattern as a parameter.
+        var pattern = $"%{EscapeLike(q ?? "")}%";
+        var query = db.Incidents
+            .AsNoTracking()
+            .Where(row => EF.Functions.ILike(row.Title, pattern, LikeEscape)
+                || EF.Functions.ILike(row.Description, pattern, LikeEscape));
+
+        // sortBy selects query structure: only server-defined expressions are allowed.
+        IOrderedQueryable<Incident>? ordered = sortBy switch
+        {
+            null or "" or "createdAtUtc" => query.OrderByDescending(row => row.CreatedAtUtc),
+            "severity" => query
+                .OrderBy(row => row.Severity == IncidentSeverity.Critical ? 0
+                    : row.Severity == IncidentSeverity.High ? 1
+                    : row.Severity == IncidentSeverity.Medium ? 2 : 3)
+                .ThenByDescending(row => row.CreatedAtUtc),
+            "status" => query
+                .OrderBy(row => row.Status == IncidentStatus.New ? 0
+                    : row.Status == IncidentStatus.Triaged ? 1
+                    : row.Status == IncidentStatus.InProgress ? 2
+                    : row.Status == IncidentStatus.Resolved ? 3 : 4)
+                .ThenByDescending(row => row.CreatedAtUtc),
+            _ => null
+        };
+
+        if (ordered is null)
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["sortBy"] = ["Допустимі значення: createdAtUtc, severity, status."]
+            });
+        }
+
+        var rows = await ordered.ThenBy(row => row.Id).Take(SearchLimit).ToListAsync(ct);
+        return Results.Ok(rows.Select(row => new
+        {
+            row.Id, row.Title, row.Description,
+            Severity = row.Severity.ToString(), Status = row.Status.ToString(), row.CreatedAtUtc
+        }));
+    }
+
+    private static string EscapeLike(string value) => value
+        .Replace("\\", "\\\\")
+        .Replace("%", "\\%")
+        .Replace("_", "\\_");
 
     private static async Task<IResult> CreateIncidentAsync(
         CreateIncidentRequest request, SecureLabDbContext db, CancellationToken ct)
