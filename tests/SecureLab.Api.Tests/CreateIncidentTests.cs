@@ -9,10 +9,19 @@ using SecureLab.Api.Data.Entities;
 
 namespace SecureLab.Api.Tests;
 
-public sealed class CreateIncidentTests(SecureLabApiFactory factory) : IClassFixture<SecureLabApiFactory>
+public sealed class CreateIncidentTests(SecureLabApiFactory factory) : IClassFixture<SecureLabApiFactory>, IAsyncLifetime
 {
     private readonly SecureLabApiFactory _factory = factory;
-    private readonly HttpClient _client = factory.CreateClient();
+    private HttpClient _client = null!;
+
+    // POST /api/incidents requires authentication, so these regression tests use a real cookie session.
+    public async Task InitializeAsync() => _client = await _factory.LoginAsync("alice", TestAccounts.SeedPassword());
+
+    public Task DisposeAsync()
+    {
+        _client.Dispose();
+        return Task.CompletedTask;
+    }
 
     private static Dictionary<string, object?> ValidBody(string? title = null) => new()
     {

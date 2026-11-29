@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using SecureLab.Api.Data;
 using SecureLab.Api.Data.Entities;
@@ -21,6 +22,7 @@ public static class Lab02Endpoints
             .ProducesValidationProblem();
         app.MapPost("/api/incidents", CreateIncidentAsync)
             .WithName("CreateIncident")
+            .RequireAuthorization()
             .Produces<CreatedIncidentResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -76,8 +78,14 @@ public static class Lab02Endpoints
         .Replace("_", "\\_");
 
     private static async Task<IResult> CreateIncidentAsync(
-        CreateIncidentRequest request, SecureLabDbContext db, CancellationToken ct)
+        CreateIncidentRequest request, ClaimsPrincipal principal, SecureLabDbContext db, CancellationToken ct)
     {
+        // The owner comes only from the verified principal; the request DTO has no owner field.
+        if (!principal.TryGetUserId(out var ownerUserId))
+        {
+            return Results.Unauthorized();
+        }
+
         var now = DateTimeOffset.UtcNow;
         var errors = new Dictionary<string, string[]>();
 
@@ -146,7 +154,7 @@ public static class Lab02Endpoints
         var incident = new Incident
         {
             Id = Guid.NewGuid(),
-            OwnerUserId = DbSeeder.AliceId,
+            OwnerUserId = ownerUserId,
             Title = title,
             Description = description,
             Severity = severity,

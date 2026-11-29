@@ -4,9 +4,19 @@ using System.Text.Json;
 
 namespace SecureLab.Api.Tests;
 
-public sealed class SearchSecurityTests(SecureLabApiFactory factory) : IClassFixture<SecureLabApiFactory>
+public sealed class SearchSecurityTests(SecureLabApiFactory factory) : IClassFixture<SecureLabApiFactory>, IAsyncLifetime
 {
-    private readonly HttpClient _client = factory.CreateClient();
+    private readonly SecureLabApiFactory _factory = factory;
+    private HttpClient _client = null!;
+
+    // POST /api/incidents requires authentication, so these regression tests use a real cookie session.
+    public async Task InitializeAsync() => _client = await _factory.LoginAsync("alice", TestAccounts.SeedPassword());
+
+    public Task DisposeAsync()
+    {
+        _client.Dispose();
+        return Task.CompletedTask;
+    }
 
     private async Task<List<JsonElement>> SearchAsync(string q, string? sortBy = null)
     {
